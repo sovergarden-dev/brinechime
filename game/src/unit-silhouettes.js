@@ -1,3 +1,4 @@
+// Each figure is centered on its local origin for reuse on the board, turn cards and field guide.
 (function (B) {
   function drawUnitSilhouette(ctx, unit) {
     const c = ctx;

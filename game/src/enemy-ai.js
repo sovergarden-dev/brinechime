@@ -1,3 +1,4 @@
+// Score immediate actions against the board left by the preceding foe.
 (function (B) {
   function chooseEnemyAction(state, foe) {
     const walk = B.reachableTiles(state,foe), options = [];

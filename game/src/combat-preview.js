@@ -1,3 +1,4 @@
+// Predictions and committed strikes share the same damage and survival calculation.
 (function (B) {
   function previewDamage(state, plan) {
     const {unit, target, dest} = plan;

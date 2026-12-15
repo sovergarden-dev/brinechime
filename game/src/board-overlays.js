@@ -1,3 +1,4 @@
+// Tile geometry is expressed in board pixels so planning, replay and captured positions share one projection.
 (function (B) {
   function drawRangeOverlays(ctx, view) {
     const c=ctx,{s,unit,dest,target,walk,forecast:f,event}=view;
@@ -9,7 +10,7 @@
     c.save();c.beginPath();c.rect(crest,114,88,616);c.clip();c.strokeStyle='#ffd27455';c.lineWidth=2;
     for(let y=50;y<815;y+=39){c.beginPath();c.moveTo(crest,y);c.lineTo(crest+88,y-65);c.stroke();}c.restore();
     c.strokeStyle='#ffc95b';c.lineWidth=2;c.strokeRect(crest+1,115,86,614);c.strokeRect(crest+5,119,78,606);
-    const active=s.phase==='CREW' && !s.result && !event;
+    const active=s.phase==='CREW' && !s.result && !event && !view.endPreview;
     if(active && unit){
       for(const p of walk.cells){const [x,y]=center(p);c.fillStyle='rgba(84,234,218,.18)';c.fillRect(x-42,y-42,84,84);c.strokeStyle='#85e5cf75';c.lineWidth=1;c.strokeRect(x-41,y-41,82,82);}
       outline(c,p=>B.distance(p,dest)>=unit.min && B.distance(p,dest)<=B.range(unit,dest),'#ffb3a0',[8,5],4,2);
@@ -31,9 +32,12 @@
         if(!B.previewDamage(s,{unit,target:foe,dest}).reason){const [x,y]=center(foe.pos);corners(c,x,y,foe===target?'#ffc95b':'#ffa294');}
       }
     }
+    if(view.endPreview)drawEnemyRoutes(c,view.endPreview);
+    if(active && target && f)aimLine(c,dest,target.pos,f.echo?'#e8c3ff':'#ffe7a4');
     if(event?.kind==='intent'){
       trail(c,event.path,'#ffb1a0');
       if(event.target){const p=B.byId(s,event.target).pos;const [x,y]=center(p);corners(c,x,y,'#ff796e');
+        aimLine(c,event.path.at(-1),p,'#ff9b86');
         if(event.unit==='Knell')for(const n of B.neighbors(p)){const [nx,ny]=center(n);c.fillStyle='#ff63594d';c.fillRect(nx-40,ny-40,80,80);}
       }
     }
@@ -51,9 +55,7 @@
       drawToken(c,u,active && unit===u);c.restore();
     }
     if(event?.kind==='hit'){
-      const hit=B.byId(s,event.target),[x,y]=center(hit.pos);
-      c.strokeStyle='#ffbf9e';c.lineWidth=3;c.beginPath();c.arc(x,y-3,20+16*view.progress,0,Math.PI*2);c.stroke();
-      tag(c,'−'+event.forecast.damage,x,Math.max(144,y-32-view.progress*12),26,'#ffd4bd');
+      drawStrikeImpact(c,view);
     }
     if(active && target && f){
       const [x,y]=center(target.pos);
@@ -73,6 +75,82 @@
     c.restore();
   }
   function center(p){return [84+p%10*88,158+Math.floor(p/10)*88];}
+  function aimLine(c,from,to,color){
+    const [ax,ay]=center(from),[bx,by]=center(to);
+    const length=Math.hypot(bx-ax,by-ay);
+    if(length<1)return;
+    c.save();c.translate(ax,ay);c.rotate(Math.atan2(by-ay,bx-ax));
+    c.strokeStyle=color;c.lineWidth=2.5;c.setLineDash([5,7]);
+    c.beginPath();c.moveTo(31,0);c.lineTo(length-30,0);c.stroke();
+    c.setLineDash([]);c.lineWidth=3;
+    c.beginPath();c.moveTo(length-41,-6);c.lineTo(length-31,0);c.lineTo(length-41,6);c.stroke();
+    c.restore();
+  }
+  function drawEnemyRoutes(c,preview){
+    const accent='#ffad96';
+    for(const order of preview.orders){
+      if(order.path.length>1){
+        c.save();c.lineWidth=3;c.strokeStyle=accent;c.setLineDash([8,5]);
+        c.beginPath();
+        order.path.forEach((p,i)=>{
+          const [x,y]=center(p);
+          if(i===0)c.moveTo(x,y+18);else c.lineTo(x,y+18);
+        });
+        c.stroke();c.restore();
+        const [x,y]=center(order.path.at(-1));
+        corners(c,x,y,accent,32);
+      }
+      if(order.targetPos!==null)aimLine(c,order.path.at(-1),order.targetPos,accent);
+    }
+    for(const hit of preview.tideHits){
+      const [x,y]=center(hit.pos);
+      corners(c,x,y,'#ffc95b',40);
+    }
+  }
+  function drawStrikeImpact(c,view){
+    const {event,s,progress}=view;
+    const attacker=B.byId(s,event.unit),victim=B.byId(s,event.target);
+    const [ax,ay]=center(attacker.pos),[x,y]=center(victim.pos);
+    const echo=event.forecast.echo || attacker.id==='Luma';
+    const ink=echo?'#ebc8ff':attacker.crew?'#fff0b0':'#ffb49a';
+    const angle=Math.atan2(y-ay,x-ax),distance=Math.hypot(x-ax,y-ay);
+    c.save();
+    c.beginPath();c.rect(40,114,880,616);c.clip();
+    c.save();c.translate(ax,ay-4);c.rotate(angle);
+    const reach=Math.max(24,distance-20);
+    const travel=Math.min(1,progress*2.5);
+    const head=24+(reach-24)*travel;
+    c.globalAlpha=Math.max(.15,1-progress);
+    c.strokeStyle=ink;c.lineWidth=attacker.id==='Oru'?7:3;
+    c.beginPath();c.moveTo(Math.max(24,head-38),0);c.lineTo(head,0);c.stroke();
+    if(attacker.id==='Kito'){
+      c.fillStyle='#c4fff1';
+      c.beginPath();c.moveTo(head+8,0);c.lineTo(head-12,-5);c.lineTo(head-8,0);c.lineTo(head-12,5);c.fill();
+    }
+    c.restore();
+    const impact=Math.max(0,(progress-.28)/.72);
+    const radius=16+impact*25;
+    c.strokeStyle=ink;c.lineWidth=3;
+    c.beginPath();c.arc(x,y-4,radius,0,Math.PI*2);c.stroke();
+    if(echo){
+      c.lineWidth=2;c.beginPath();c.arc(x,y-4,radius+6,angle+.4,angle+4.5);c.stroke();
+    }
+    for(let i=0;i<6;i++){
+      const a=angle+i*Math.PI/3,dx=Math.cos(a),dy=Math.sin(a);
+      const tip=radius+4+10*(1-impact);
+      c.beginPath();c.moveTo(x+dx*(radius+3),y-4+dy*(radius+3));
+      c.lineTo(x+dx*tip,y-4+dy*tip);c.stroke();
+    }
+    const floatY=Math.max(148,y-18-28*progress);
+    tag(c,'−'+event.forecast.damage,x,floatY,30,ink);
+    for(const id of event.forecast.splash){
+      const ally=B.byId(s,id),[sx,sy]=center(ally.pos);
+      c.strokeStyle='#ff8f7c';c.lineWidth=2;
+      c.beginPath();c.arc(sx,sy,14+24*impact,0,Math.PI*2);c.stroke();
+      tag(c,'−1',sx,Math.max(147,sy-21-progress*18),22,'#ffb7a4');
+    }
+    c.restore();
+  }
   function letters(c,t,x,y,size,color='#fff1ce',align='left',weight=700,serif=false) {
     c.font=weight+' '+size+'px '+(serif?'Georgia,serif':'"Segoe UI","Helvetica Neue",Arial,sans-serif');
     c.textAlign=align;c.textBaseline='alphabetic';c.fillStyle=color;c.fillText(t,x,y);

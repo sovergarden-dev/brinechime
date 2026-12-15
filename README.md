@@ -18,10 +18,11 @@ Click a crew member, a reachable tile, then a foe. Click that foe again to strik
 | Arrows, Space or Enter | Move the cursor and select a tile |
 | Enter while aiming | Commit the forecast strike |
 | G | Guard at the planned destination |
-| E twice within three seconds | Guard all remaining crew in place and end the phase |
+| E twice within three seconds | Preview remaining crew HP after guarding, the tide and all enemy actions. Press again to commit |
 | Escape or right click | Cancel confirmation, aim or movement plan |
 | Space or click during playback | Skip to the next decision |
-| H | Open or close the field guide |
+| H | Open or close the illustrated field guide. Left and right arrows turn pages |
+| M | Toggle synthesized sound. Sound starts off and uses no audio files |
 | R | Confirm restart during battle, or play again after the result |
 
 ## Verify and capture

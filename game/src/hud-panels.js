@@ -1,3 +1,4 @@
+// Panels read the same forecast and playback snapshot that the board displays.
 (function (B) {
   function drawTurnOrderBar(ctx, view) {
     const c=ctx,{s,unit}=view;
@@ -50,8 +51,16 @@
       text({Oru:'SHOVE · Push 1 tile',Kito:'LONG SHOT · Min 2',Luma:'ECHO · Next ally +2'}[u.id]||'ENEMY INTENT',272,20,'#c1d5cd');
     }
     c.fillStyle='#0b2135';c.fillRect(955,282,298,201);
-    text('FORECAST',306,20,'#baced1');
-    if(target && f){
+    text(v.endPreview?'END TURN PREVIEW':'FORECAST',306,20,'#baced1');
+    if(v.endPreview){
+      const outcome=v.endPreview;
+      text('After tide and foes',338,24,'#ffdf99');
+      outcome.crew.forEach((row,i)=>{
+        const health=row.before+' → '+row.after+' HP';
+        text(row.name+'   '+health,370+i*28,22,row.after<row.before?'#ffb6a7':'#a4edd8');
+      });
+      text(outcome.reason || outcome.result || 'CREW · ROUND '+outcome.round,461,20,'#cbdbd7');
+    }else if(target && f){
       text(B.short(u)+' → '+B.short(target),331,22);
       text(target.hp+' → '+f.after+(f.tidal?' → '+f.afterTide:''),376,44,'#ffd584',800);
       const hit=f.echo?'HIT '+u.hit+' + ECHO 2 = '+f.damage:'HIT −'+f.damage;
@@ -62,6 +71,20 @@
       text(line,430,22,f.echo?'#ddb9ff':'#ffd584');
       const outside=live.filter(q=>B.previewDamage(s,{unit:u,target:q,dest}).reason);
       if(outside.length){text('OUT OF RANGE',455,20,'#aabfc5');text(outside.map(q=>B.short(q)).join(' · ').replace(/ · CLACK /g,', '),477,20);}
+    }else if(v.event?.kind==='intent'){
+      const order=v.event,defender=B.byId(s,order.target);
+      text(defender?'INCOMING STRIKE':'ENEMY POSITION',339,24,'#ffa897');
+      const landing=order.path.at(-1);
+      text(B.short(u)+' → '+B.label(landing),376,26);
+      if(defender){
+        const impact=B.previewDamage(s,{unit:u,target:defender,dest:landing});
+        text(B.short(defender)+'   '+defender.hp+' → '+impact.after+' HP',413,24,'#ffd584');
+        if(impact.splash.length)text('SPLASH · '+impact.splash.map(id=>B.short(B.byId(s,id))).join(' + '),448,20);
+        else if(!impact.after)text('LETHAL STRIKE',448,20,'#ffb6a7');
+        else if(impact.guard || impact.garden)text('DEFENSE −'+(impact.guard+impact.garden),448,20,'#a4edd8');
+      }else{
+        text(order.path.length===1?'Holding position':'Closing on your crew',413,22,'#b8d4d2');
+      }
     }else if(v.event){text(v.event.kind.toUpperCase(),346,28,'#ffd584');text(v.event.text,387,22);}
     else if(s.result){text(s.result,353,32,'#ffd584');text('Battle complete',393);}
     else if(u){
@@ -100,12 +123,80 @@
     if(s.reason)B.letters(c,s.reason,194,y+198,23,'#ffaf9c','center');
     button(c,364,y+166,232,46,'PLAY AGAIN (R)',true,24);
   }
-  const helpLines=['Select crew with 1–3 or Tab. Click a tile to plan a move.','Click a foe twice to aim and strike, or G to guard (−2).','Arrows move the cursor. Enter selects. Esc steps back.','SHOVE pushes a crab. The gold tide deals 3 to both sides.','ECHO adds 2 to the next ally hit. Kito needs range 2+.','KNELL splashes adjacent crew for 1. Keep them apart.','High ground adds 1 max range for Kito and Luma. Gardens block 1 hit.','Shallows cost 2. Deep water blocks. Crew acts, then tide, then foes.','Defeat all five foes by round 8. Space skips action playback.'];
-  function drawHelp(c){
-    c.fillStyle='#061222b8';c.fillRect(0,0,1280,800);c.fillStyle='#142e46';c.fillRect(133,148,1014,494);
-    rule(c,133,148,1014,'#d4b476');B.letters(c,'Field guide',177,211,44,'#ffe2a5','left',800,true);
-    helpLines.forEach((line,i)=>B.letters(c,line,178,252+i*36,22));
+  const guidePages=[
+    {title:'Plot a move',unit:'Kito',figure:'HIGH GROUND',caption:'C2 → G2 · RANGE 4',lines:[
+      'Select crew with 1–3, Tab or a click.',
+      'Choose a tile. Arrows and Space also select.',
+      'Click a foe to aim. Check HP, then click again',
+      'or press Enter to strike. Esc steps back.',
+      'Kito needs range 2. High ground gives Kito',
+      'and Luma one extra tile of maximum range.'
+    ]},
+    {title:'Set up a combo',unit:'Oru',figure:'TIDE SHOVE',caption:'HIT 3 + TIDE 3',lines:[
+      'Oru pushes a surviving crab one tile.',
+      'Aim across it toward the gold tide column.',
+      'Deep water and occupied tiles block a shove.',
+      'Knell stays anchored even when struck.',
+      'Luma marks survivors. Oru or Kito can spend',
+      'that Echo for +2 damage before the tide.'
+    ]},
+    {title:'Weather the tide',unit:'Knell',figure:'SPLASH',caption:'ADJACENT CREW · −1',lines:[
+      'The crew acts, then tide, then foes.',
+      'Tide hits both sides for 3. G guards against',
+      'direct hits for 2. Gardens absorb 1 more.',
+      'Knell splashes crew next to its target for 1.',
+      'E previews the round. E again confirms.',
+      'Defeat every foe by the end of round eight.'
+    ]},
+    {title:'Read the water',figure:'TERRAIN',caption:'MOVEMENT & COVER',lines:[
+      'Walk on connected tiles within your budget.',
+      'Shallows cost 2 to enter. Deep water blocks.',
+      'Every other tile costs 1. Units block passage.',
+      'The ivory trail shows the actual route.',
+      'The thin gold column marks the next tide.',
+      'Space or a click skips the battle playback.'
+    ]}
+  ];
+  function guideFigure(c,page){
+    const left=172,top=263,step=58;
+    c.fillStyle='#0b2031';c.fillRect(left,top,314,234);
+    B.letters(c,page.figure,left+17,top+33,22,'#ffd584');
+    const laneY=top+97;
+    for(let i=0;i<5;i++){
+      const x=left+12+i*step;
+      c.fillStyle=i%2?'#397876':'#2b6267';c.fillRect(x,laneY-29,step-2,56);
+      c.fillStyle='#75a69a';c.fillRect(x,laneY-29,step-2,2);
+      if(page.unit==='Kito' && i===0)B.terrainIcon(c,'high',x+27,laneY+8,.74);
+      if(page.unit==='Oru' && i===3){
+        c.fillStyle='#ffc95b55';c.fillRect(x,laneY-29,step-2,56);
+        c.strokeStyle='#ffc95b';c.strokeRect(x+2,laneY-27,step-6,52);
+      }
+      if(!page.unit && i<4)B.terrainIcon(c,['high','garden','shallow','deep'][i],x+27,laneY,.67);
+    }
+    function token(id,index){
+      c.save();c.translate(left+40+step*index,laneY);c.scale(.64,.64);
+      B.drawUnitSilhouette(c,{id,crew:['Kito','Luma','Oru'].includes(id)});c.restore();
+    }
+    if(page.unit==='Kito'){token('Kito',0);token('T2',4);}
+    if(page.unit==='Oru'){token('Oru',1);token('T1',2);B.letters(c,'→',left+213,laneY+10,32,'#ffc95b','center');}
+    if(page.unit==='Knell'){token('Kito',0);token('Luma',1);token('Knell',4);}
+    B.letters(c,page.caption,left+157,top+185,20,'#d4e8dc','center');
+  }
+  function drawHelp(c,index,sound){
+    const page=guidePages[index];
+    c.fillStyle='#061222cf';c.fillRect(0,0,1280,800);
+    c.fillStyle='#142e46';c.fillRect(133,148,1014,494);
+    rule(c,133,148,1014,'#d4b476');
+    B.letters(c,'Field guide',176,210,44,'#ffe2a5','left',800,true);
+    B.letters(c,(index+1)+' / '+guidePages.length,1093,207,22,'#a7ceca','right');
+    guideFigure(c,page);
+    B.letters(c,page.title,515,280,32,'#aaf0dc');
+    page.lines.forEach((line,i)=>B.letters(c,line,515,323+i*35,22,'#fff1ce','left',600));
+    rule(c,177,552,917);
+    button(c,177,580,178,43,'← PREVIOUS');
+    button(c,394,580,178,43,sound?'SOUND ON (M)':'SOUND OFF (M)',sound);
+    button(c,701,580,178,43,'NEXT →');
     button(c,916,580,178,43,'CLOSE (H)',true);
   }
-  Object.assign(B,{drawTurnOrderBar,drawPanels,drawHelp,drawResult,bannerTop,drawBell:bell});
+  Object.assign(B,{drawTurnOrderBar,drawPanels,drawHelp,drawResult,bannerTop,drawBell:bell,guidePages});
 })(window.BRINECHIME ||= {});

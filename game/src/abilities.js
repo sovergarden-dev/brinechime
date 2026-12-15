@@ -1,3 +1,4 @@
+// Pushes use occupancy after movement; tide and splash bypass direct-hit defenses.
 (function (B) {
   function shoveFoeIntoTide(state, plan) {
     const {unit, target, dest} = plan;

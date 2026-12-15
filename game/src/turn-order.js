@@ -1,3 +1,4 @@
+// Replay frames own snapshots because a whole enemy phase resolves before its first frame is shown.
 (function (B) {
   function advanceTurnOrder(state) {
     if (finish(state) || state.units.some(u=>u.crew && u.hp && !u.acted)) return;
@@ -57,5 +58,28 @@
     advanceTurnOrder(s);
     return true;
   }
-  Object.assign(B,{advanceTurnOrder,command,snapshot,finish});
+  function previewEndTurn(state) {
+    if (state.result || state.phase !== 'CREW') return null;
+    const projected = snapshot(state);
+    if (!command(projected, {action:'end'})) return null;
+    const tideFrame = projected.events.find(event => event.kind === 'tide');
+    const tideHits = [];
+    for (const before of state.units) {
+      const after = B.byId(tideFrame.state, before.id);
+      if (before.hp > after.hp) tideHits.push({pos:before.pos, loss:before.hp-after.hp});
+    }
+    const orders = projected.events.filter(event => event.kind === 'intent').map(event => ({
+      actor:event.unit,
+      path:event.path,
+      target:event.target,
+      targetPos:event.target ? B.byId(event.state,event.target).pos : null
+    }));
+    const crew = state.units.filter(unit => unit.crew && unit.hp).map(unit => ({
+      name:B.short(unit),
+      before:unit.hp,
+      after:B.byId(projected,unit.id).hp
+    }));
+    return {crew,orders,tideHits,result:projected.result,reason:projected.reason,round:projected.round};
+  }
+  Object.assign(B,{advanceTurnOrder,command,snapshot,finish,previewEndTurn});
 })(window.BRINECHIME ||= {});

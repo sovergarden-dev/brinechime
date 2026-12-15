@@ -1,3 +1,4 @@
+// Tiles use row-major indices; the tide schedule uses zero-based columns.
 (function (B) {
   function terrainAt(col, row) {
     return tiles[row * 10 + col];

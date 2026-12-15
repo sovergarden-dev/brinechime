@@ -1,3 +1,4 @@
+// Entering shallows spends two movement points but only one step in the pursuit field.
 (function (B) {
   function reachableTiles(state, unit) {
     const cost = Array(70).fill(Infinity), parent = Array(70).fill(-1), done = new Set();

@@ -136,7 +136,31 @@ function guardOnly(){
   }
   eq(hp(s),[2,0,2,6,6,6,6,13]);eq([s.round,s.result,s.reason],[8,'DEFEAT','ROUND LIMIT']);
 }
-for(const test of [basics,standard,recovery,guardOnly]){test();console.log('PASS',test.name);}
+function endTurnForecast(){
+  const s=B.newState();
+  act(s,'Kito','C2','T2','B2 C2');
+  for(let i=0;i<8 && !s.result;i++){
+    const before=JSON.stringify(s);
+    const projected=B.previewEndTurn(s);
+    assert.equal(JSON.stringify(s),before,'inspecting a possible end turn must preserve the committed battle and replay');
+    const crewBefore=s.units.filter(u=>u.crew && u.hp);
+    eq(projected.crew.map(row=>row.before),crewBefore.map(u=>u.hp));
+    assert.ok(B.command(s,{action:'end'}));
+    eq(projected.crew.map(row=>row.after),crewBefore.map(u=>u.hp));
+    eq([projected.round,projected.result,projected.reason],[s.round,s.result,s.reason]);
+    const intents=s.events.filter(e=>e.kind==='intent');
+    eq(projected.orders.map(order=>[order.actor,order.path,order.target]),intents.map(e=>[e.unit,e.path,e.target]));
+  }
+  assert.ok(s.result);assert.equal(B.previewEndTurn(s),null);
+  const last=B.newState();
+  for(const foe of last.units.filter(u=>!u.crew))foe.hp=0;
+  const crab=unit(last,'T1');
+  crab.hp=2;crab.pos=cell('F2');
+  const tideWin=B.previewEndTurn(last);
+  eq(tideWin.tideHits,[{pos:cell('F2'),loss:2}]);eq(tideWin.orders,[]);
+  eq(tideWin.result,'VICTORY');eq(crab.hp,2);
+}
+for(const test of [basics,standard,recovery,guardOnly,endTurnForecast]){test();console.log('PASS',test.name);}
 function packageCheck(){
   const scripts=modules.map(m=>'src/'+m+'.js');
   const expected=['.gitattributes','.gitignore','LICENSE','README.md','main.ts','serve.ts','shots.json','vendor/makefun-game.ts','game/index.html',...scripts.map(s=>'game/'+s),'tests/rules.test.mjs','tools/capture-shots.mjs','tools/judge-sheet.html'];
