@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Brinechime · judge sheet simulation</title>
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<canvas width="768" height="722"></canvas><script>
+(async()=>{
+  const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
+  ctx.fillStyle='#000';ctx.fillRect(0,0,768,722);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+  const images=await Promise.all(['01-push','02-echo','03-victory'].map(async name=>{
+    const img=new Image();img.src='../screenshots/'+name+'.jpg';await img.decode();return img;
+  }));
+  ctx.drawImage(images[0],0,0,768,480);ctx.drawImage(images[1],1,484,381,238);ctx.drawImage(images[2],386,484,381,238);
+  const preview=new Image();preview.src=canvas.toDataURL('image/jpeg',.82);await preview.decode();canvas.replaceWith(preview);
+})().catch(e=>document.body.append(e.message));
+</script></html>
