@@ -12,7 +12,7 @@
     const after = Math.max(0,target.hp - damage);
     const push = after ? B.shoveFoeIntoTide(state,plan) : {};
     const tidal = after > 0 && (push.push ?? target.pos) % 10 === B.tide[state.round-1];
-    return {damage, after, echo, garden, guard, tidal, afterTide:tidal ? Math.max(0,after-3) : after,
+    return {damage, after, echo, echoFrom:echo ? target.echoFrom : null, garden, guard, tidal, afterTide:tidal ? Math.max(0,after-3) : after,
       splash:B.splashTargets(state,unit,target).map(u=>u.id), ...push};
   }
   function applyStrike(state, plan) {
@@ -20,8 +20,8 @@
     if (f.reason) throw Error(f.reason);
     const {unit,target} = plan;
     target.hp = f.after;
-    if (f.echo || !target.hp) target.echo = false;
-    if (unit.id === 'Luma' && target.hp) target.echo = true;
+    if (f.echo || !target.hp) { target.echo = false; target.echoFrom=null; }
+    if (unit.id === 'Luma' && target.hp) { target.echo = true; target.echoFrom=unit.id; }
     for (const id of f.splash) B.byId(state,id).hp--;
     return f;
   }

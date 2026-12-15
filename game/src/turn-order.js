@@ -35,8 +35,9 @@
     }
   }
   function strike(s,unit,target) {
+    const before=target.hp;
     const f = B.applyStrike(s,{unit,target,dest:unit.pos});
-    frame(s,'hit',160,{unit:unit.id,target:target.id,forecast:f,text:B.short(unit)+' → '+B.short(target)+' −'+f.damage});
+    frame(s,'hit',160,{unit:unit.id,target:target.id,before,forecast:f,text:B.short(unit)+' → '+B.short(target)+' −'+f.damage});
     if (f.push !== undefined) {
       const from=target.pos;target.pos=f.push;frame(s,'push',140,{unit:target.id,from,text:'SHOVE → '+B.label(f.push)});
     }
@@ -81,5 +82,32 @@
     }));
     return {crew,orders,tideHits,result:projected.result,reason:projected.reason,round:projected.round};
   }
-  Object.assign(B,{advanceTurnOrder,command,snapshot,finish,previewEndTurn});
+  function compareStrikeAndGuard(state, order) {
+    const ready=state.units.filter(u=>u.crew && u.hp && !u.acted);
+    if(ready.length!==1 || ready[0].id!==order.id)return null;
+    const attack=snapshot(state), defense=snapshot(state);
+    if(!command(attack,{...order,action:'strike'}) || !command(defense,{...order,action:'guard'}))return null;
+    let ally=null, gap=0;
+    for(const u of state.units.filter(u=>u.crew && u.hp)){
+      const strike=B.byId(attack,u.id).hp, guard=B.byId(defense,u.id).hp;
+      if(Math.abs(strike-guard)>gap){
+        ally={name:B.short(u),strike,guard};
+        gap=Math.abs(strike-guard);
+      }
+    }
+    const ending=s=>s.result ? [s.result,s.reason || s.phase].join(' · ') : '';
+    const strikeEnd=ending(attack),guardEnd=ending(defense);
+    if(!ally && strikeEnd===guardEnd)return null;
+    const shoved=attack.events.some(e=>e.kind==='push' && e.state.phase==='CREW');
+    return {ally,action:shoved?'SHOVE':'STRIKE',strikeEnd,guardEnd};
+  }
+  function finalBeat(state){
+    if(!state.result)return null;
+    if(state.reason==='ROUND LIMIT')return {kind:'limit',phase:state.phase};
+    if(state.phase==='TIDE')return {kind:'tide',phase:state.phase,column:B.tide[state.round-1]};
+    const hit=state.events.findLast(e=>e.kind==='hit');
+    return {kind:'hit',phase:state.phase,attacker:hit.unit,target:hit.target,
+      before:hit.before,after:hit.forecast.after,echo:hit.forecast.echo,damage:hit.forecast.damage};
+  }
+  Object.assign(B,{advanceTurnOrder,command,snapshot,finish,previewEndTurn,compareStrikeAndGuard,finalBeat});
 })(window.BRINECHIME ||= {});

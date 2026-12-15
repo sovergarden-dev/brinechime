@@ -14,6 +14,7 @@
   function applyTide(state) {
     for (const u of state.units) {
       u.echo = false;
+      u.echoFrom = null;
       if (u.pos % 10 === B.tide[state.round-1]) u.hp = Math.max(0,u.hp-3);
     }
   }

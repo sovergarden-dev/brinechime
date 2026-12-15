@@ -26,8 +26,15 @@ function capture(shot,i,quality){
   for(const key of ['hp','pos'])assert.equal(s.units.map(u=>u[key]).join(' '),e[key],key);
   for(const flag of ['echo','acted'])assert.equal(s.units.filter(u=>u[flag]).map(u=>u.id).join(' '),e[flag],flag);
   assert.equal(s.forecast?.damage,e.damage);
-  if(i===0){assert.equal(s.forecast.push,35);assert.equal(s.forecast.afterTide,0);}
-  if(i===1){assert.equal(s.forecast.echo,2);assert.equal(s.forecast.after,0);}
+  if(i===0){
+    assert.equal(s.forecast.push,35);assert.equal(s.forecast.afterTide,0);
+    assert.deepEqual(s.comparison,{ally:{name:'LUMA',strike:6,guard:3},action:'SHOVE',strikeEnd:'',guardEnd:''});
+  }
+  if(i===1){
+    assert.equal(s.forecast.echo,2);assert.equal(s.forecast.echoFrom,'Luma');assert.equal(s.forecast.after,0);
+    assert.equal(s.comparison,null);
+  }
+  if(i===2)assert.deepEqual(s.ending,{kind:'hit',phase:'CREW',attacker:'Kito',target:'Knell',before:5,after:0,echo:2,damage:5});
   const uri=field('jpeg');assert.ok(uri?.startsWith('data:image/jpeg;base64,'));
   const b=Buffer.from(uri.split(',')[1],'base64');assert.equal(b.readUInt16BE(0),0xffd8);assert.equal(b.readUInt16BE(b.length-2),0xffd9);
   const off=b.indexOf(Buffer.from([255,192]));assert.ok(off>0);assert.equal(b.readUInt16BE(off+5),800);assert.equal(b.readUInt16BE(off+7),1280);

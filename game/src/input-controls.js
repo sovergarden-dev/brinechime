@@ -49,6 +49,7 @@
   const requested=params.get('shot'),motion=matchMedia('(prefers-reduced-motion: reduce)'),quality=Number(params.get('export')||88)/100;
   let s,chosen,dest,aim,cursor,keyboard=false,help=false,confirm='',expires=0,flash=null,queue=[],until=0,lastCommit=-Infinity,error='',rehearsing=false;
   let endPreview=null,guidePage=0,audioContext=null,soundEnabled=false,lastVoiced=null;
+  let comparison=null;
   const icon=document.createElement('link');icon.rel='icon';icon.href='data:,';document.head.append(icon);
   function current(){return B.byId(s,chosen);}
   function clearConfirm(){confirm='';expires=0;endPreview=null;}
@@ -79,7 +80,10 @@
     if(u){
       const f=B.previewDamage(s,{unit:current(),target:u,dest});
       if(f.reason){warn(f.reason,p);return;}
-      if(aim===u.id)commit('strike');else {aim=u.id;flash=null;}
+      if(aim===u.id)commit('strike');else {
+        aim=u.id;flash=null;
+        comparison=B.compareStrikeAndGuard(s,{id:chosen,dest,target:aim});
+      }
     }else if(B.reachableTiles(s,current()).cells.includes(p)){dest=p;aim=null;flash=null;chime('move');}
     else warn(B.tiles[p]==='deep'?'DEEP · BLOCKED':'TOO FAR',p);
   }
@@ -99,11 +103,13 @@
     const to=event?unit.pos:dest;
     const progress=event && !motion.matches?Math.max(0,Math.min(1,1-(until-performance.now())/event.ms)):1;
     return {s:state,unit,dest:to,target,progress,forecast:target?B.previewDamage(state,{unit,target,dest:to}):null,
-      walk:B.reachableTiles(state,unit),event,cursor,keyboard,confirm,flash,endPreview};
+      walk:B.reachableTiles(state,unit),event,cursor,keyboard,confirm,flash,endPreview,
+      comparison:target && !confirm ? comparison : null,ending:B.finalBeat(state)};
   }
   function summary(){
     const v=view();return {scene:requested,round:s.round,phase:s.phase,result:s.result,reason:s.reason,selected:chosen,
-      dest:B.label(dest),target:aim,forecast:v.forecast,units:s.units.map(u=>({id:u.id,pos:B.label(u.pos),hp:u.hp,acted:u.acted,echo:u.echo,guard:u.guard}))};
+      dest:B.label(dest),target:aim,forecast:v.forecast,comparison:v.comparison,ending:v.ending,
+      units:s.units.map(u=>({id:u.id,pos:B.label(u.pos),hp:u.hp,acted:u.acted,echo:u.echo,guard:u.guard}))};
   }
   function paint(){
     const scale=requested?1:Math.min(devicePixelRatio||1,2);
@@ -114,7 +120,7 @@
     if(error){c.fillStyle='#802536';c.fillRect(30,330,1220,90);B.letters(c,error.slice(0,89),45,384,22);}
     const guideLabel=help?'Field guide, '+B.guidePages[guidePage].title+', sound '+(soundEnabled?'on':'off'):'';
     const projectionLabel=endPreview?endPreview.crew.map(row=>row.name+' '+row.before+' to '+row.after).join(', '):'';
-    const label=[v.s.phase,'round '+v.s.round,v.s.result,B.short(v.unit),B.label(v.dest),v.target?B.short(v.target):'',confirm,projectionLabel,flash?.text,guideLabel,v.event?.kind,v.event?.text].filter(Boolean).join(', ');
+    const label=[v.s.phase,'round '+v.s.round,v.s.result,B.short(v.unit),B.label(v.dest),v.target?B.short(v.target):'',confirm,projectionLabel,flash?.text,guideLabel,v.event?.kind,v.event?.text,B.footerMessage(v)].filter(Boolean).join(', ');
     if(canvas.getAttribute('aria-label')!==label)canvas.setAttribute('aria-label',label);
   }
   function tick(now){

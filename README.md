@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-turn-based-tactics-game-20261214-1600/sovergarden-dev/brinechime/rank.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261214-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-turn-based-tactics-game-20261214-1600)
 [![reward](https://make.fun/badge/best-turn-based-tactics-game-20261214-1600/sovergarden-dev/brinechime/reward.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261214-1600?utm_source=github&utm_medium=readme&utm_campaign=best-turn-based-tactics-game-20261214-1600)
 
-A tidal tactics battle on seventy lacquered tiles. Captain three sea creatures against four Clacks and their anchored bell keeper. Defeat every foe within eight rounds.
+Shove a crab into the tide to spare an ally its next attack. Let Luma mark a foe with Echo, then spend the mark with Kito or Oru before the bell rings. In one 10×7 battle, your three crew face five foes and have eight rounds to clear the board. Press E once to see what happens if the remaining crew guard in place, then press E again within three seconds to commit.
 
 ## Run it
 

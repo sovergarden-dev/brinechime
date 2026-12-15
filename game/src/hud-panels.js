@@ -13,10 +13,15 @@
     lineup.forEach((u,i)=>{
       const x=start+i*57;
       c.fillStyle=u?(u.crew?'#194751':'#442e40'):'#514334';c.fillRect(x,29,54,51);
-      c.strokeStyle=(u && u===unit)?'#ffc95b':u?.crew?'#386467':'#705058';c.lineWidth=(u && u===unit)?3:1;c.strokeRect(x+1,30,52,49);
+      const selected=u && u===unit && !s.result;
+      c.strokeStyle=selected?'#ffc95b':u?.crew?'#386467':'#705058';c.lineWidth=selected?3:1;c.strokeRect(x+1,30,52,49);
       c.save();c.translate(x+27,55);
       if(u){c.globalAlpha=u.hp?1:.32;c.scale(.59,.59);B.drawUnitSilhouette(c,u);}else bell(c);
       c.restore();
+      if(u?.id.startsWith('T')){
+        c.fillStyle='#4a2736';c.fillRect(x+32,54,20,23);
+        B.letters(c,u.id.slice(1),x+42,74,20,u.hp?'#ffddc4':'#a68c8a','center');
+      }
       if(u && !u.hp){c.strokeStyle='#c1afad';c.lineWidth=3;c.beginPath();c.moveTo(x+6,73);c.lineTo(x+48,35);c.stroke();}
       else if(u?.acted){c.fillStyle='#173c3c';c.fillRect(x+31,28,23,23);B.letters(c,'✓',x+43,48,22,'#caffd2','center');}
     });
@@ -42,6 +47,11 @@
       B.letters(c,t,0,y,size,color,'left',weight);c.restore();
     };
     c.fillStyle='#112b43';c.fillRect(952,104,304,626);c.fillStyle='#6cb6af';c.fillRect(952,104,4,58);
+    if(v.ending){
+      drawFinalPanel(c,v,text);
+      drawFooter(c,v);
+      return;
+    }
     text('DEFEAT ALL FOES',131,24);text(live.length+' LEFT · BY ROUND 8',157,22,'#aed7cf');
     for(const y of [164,279,486,546,674])rule(c,964,y,280);
     if(u){
@@ -70,7 +80,14 @@
       if(!f.after)line='LETHAL';
       text(line,430,22,f.echo?'#ddb9ff':'#ffd584');
       const outside=live.filter(q=>B.previewDamage(s,{unit:u,target:q,dest}).reason);
-      if(outside.length){text('OUT OF RANGE',455,20,'#aabfc5');text(outside.map(q=>B.short(q)).join(' · ').replace(/ · CLACK /g,', '),477,20);}
+      if(v.comparison && (v.comparison.strikeEnd || v.comparison.guardEnd)){
+        const projected=v.comparison;
+        text(projected.action+' · '+(projected.strikeEnd || 'NEXT ROUND'),455,20,'#ffd584');
+        text('GUARD · '+(projected.guardEnd || 'NEXT ROUND'),477,20);
+      }else if(outside.length){
+        text('OUT OF RANGE',455,20,'#aabfc5');
+        text(outside.map(q=>B.short(q)).join(' · ').replace(/ · CLACK /g,', '),477,20);
+      }
     }else if(v.event?.kind==='intent'){
       const order=v.event,defender=B.byId(s,order.target);
       text(defender?'INCOMING STRIKE':'ENEMY POSITION',339,24,'#ffa897');
@@ -100,10 +117,91 @@
       B.terrainIcon(c,type,982,584+i*25,.5);B.letters(c,name,1007,592+i*25,22);
     });
     button(c,956,680,144,44,'GUARD (G)');button(c,1108,680,144,44,'END TURN (E)',v.confirm==='end');
+    drawFooter(c,v);
+  }
+  function comparisonText(compare){
+    const {ally,action,strikeEnd,guardEnd}=compare;
+    if(!ally)return action+' · '+(strikeEnd || 'NEXT ROUND')+' / GUARD · '+(guardEnd || 'NEXT ROUND');
+    const horizon=strikeEnd || guardEnd?'':' AFTER FOES';
+    return ally.name+horizon+' · '+action+' '+ally.strike+' HP / GUARD '+ally.guard+' HP';
+  }
+  function footerMessage(v){
+    if(v.comparison)return comparisonText(v.comparison);
+    if(!v.endPreview && !v.confirm && v.forecast?.echoFrom){
+      const {unit:u,forecast:f}=v,source=B.byId(v.s,f.echoFrom);
+      let formula=u.hit+' + '+f.echo;
+      if(f.garden+f.guard)formula+=' − '+(f.garden+f.guard);
+      return B.short(source)+' → '+B.short(u)+' · '+formula+' = '+f.damage;
+    }
+    const end=v.ending;
+    if(!end)return '';
+    if(end.kind==='hit')return strikePair(v.s,end)+' · '+(end.echo?'ECHO +'+end.echo+' · ':'')+end.before+' → '+end.after+' HP';
+    if(end.kind==='tide')return 'TIDE '+String.fromCharCode(65+end.column)+' · BOTH SIDES';
+    return 'FOES SURVIVED ROUND '+v.s.round;
+  }
+  function strikePair(state,hit){
+    return B.short(B.byId(state,hit.attacker))+' → '+B.short(B.byId(state,hit.target));
+  }
+  function medallion(c,unit,x,y,color,scale){
+    c.save();c.translate(x,y);c.scale(scale,scale);
+    c.fillStyle='#102438';c.strokeStyle=color;c.lineWidth=3;
+    c.beginPath();c.arc(0,0,34,0,Math.PI*2);c.fill();c.stroke();
+    c.scale(.83,.83);B.drawUnitSilhouette(c,unit);c.restore();
+  }
+  function drawFooter(c,v){
+    const {s,unit:u,target}=v, message=footerMessage(v);
     c.fillStyle='#112b43';c.fillRect(0,744,1280,56);rule(c,0,744,1280,'#54666b');
     const hint=v.confirm==='end'?'End this crew phase? Press E again within 3 seconds.':v.confirm==='restart'?'Restart the battle? Press R again within 3 seconds.':v.event?.text || (target?'Strike '+B.short(target)+'? Click it again or press Enter.':s.result?'Battle complete. Play again to return to round one.':u?.id==='Oru' && s.round===1?'Tip: move ORU to D4 and shove the crab into the gold tide column.':'Choose a crew member, move, then strike or guard.');
-    B.letters(c,hint,25,780,22,v.confirm?'#ffd584':'#fff1ce');
+    if(message){
+      const combo=v.forecast?.echoFrom && !v.comparison && !v.confirm;
+      let x=20;
+      if(combo){
+        medallion(c,B.byId(s,v.forecast.echoFrom),32,771,'#ce9bff',.68);
+        medallion(c,u,86,771,'#ce9bff',.68);
+        x=122;
+      }
+      const color=combo?'#e1bdff':v.comparison?'#ffda8c':'#fff1ce';
+      const limit=v.ending?920:770;
+      c.save();c.translate(x,0);c.font='800 44px "Segoe UI",Arial,sans-serif';
+      const width=c.measureText(message).width;
+      const size=Math.min(44,Math.floor(44*(limit-x)/Math.max(1,width)));
+      B.letters(c,message,0,773+size*.34,size,color,'left',800);
+      c.restore();
+      if(!v.ending){
+        B.letters(c,'CLICK TARGET',942,768,20,'#c1d5cd','right');
+        B.letters(c,'OR ENTER ↵',942,791,20,'#fff1ce','right');
+      }
+    }else B.letters(c,hint,25,780,22,v.confirm?'#ffd584':'#fff1ce');
     button(c,955,752,125,40,'HELP (H)');button(c,1091,752,162,40,'RESTART (R)',v.confirm==='restart');
+  }
+  function drawFinalPanel(c,v,text){
+    const {s,ending:e}=v;
+    text(e.kind==='hit'?'FINAL STRIKE':e.kind==='tide'?'FINAL TIDE':'ROUND LIMIT',146,28,'#ffd584');
+    rule(c,965,166,278);
+    if(e.kind==='hit'){
+      const attacker=B.byId(s,e.attacker),target=B.byId(s,e.target);
+      medallion(c,attacker,1028,244,'#e8ce96',1.34);
+      medallion(c,target,1181,244,'#cc9890',1.34);
+      B.letters(c,'→',1104,256,37,'#ffdc94','center');
+      text(strikePair(s,e),350,39);
+      text(e.before+' → '+e.after,439,74,'#ffdb97');
+      text(B.short(target)+' HP',472,23,'#a9ccca');
+      text(e.echo?'ECHO +'+e.echo:'HIT −'+e.damage,558,45,e.echo?'#deb4ff':'#ffb39d');
+      text(s.result==='VICTORY' && e.phase==='CREW'?'BEFORE THE TIDE':s.reason || e.phase+' PHASE',660,28);
+    }else if(e.kind==='tide'){
+      c.save();c.translate(1104,287);c.scale(3.5,3.5);bell(c);c.restore();
+      text('COLUMN '+String.fromCharCode(65+e.column),441,43,'#ffdb97');
+      text('−3 HP',512,56);
+      text(s.reason || 'LAST FOE SWEPT AWAY',635,24,'#a9ccca');
+    }else{
+      for(const [i,foe] of s.units.filter(q=>!q.crew && q.hp).entries()){
+        const y=223+i*87;
+        medallion(c,foe,997,y,'#e49a8d',.76);
+        B.letters(c,B.short(foe),1036,y+9,24);
+        B.letters(c,foe.hp+' HP',1240,y+9,22,'#ffbba4','right');
+      }
+      text('FOES STILL STANDING',694,22,'#aed0cb');
+    }
   }
   function bannerTop(s){
     const live=s.units.filter(u=>u.hp);
@@ -198,5 +296,5 @@
     button(c,701,580,178,43,'NEXT →');
     button(c,916,580,178,43,'CLOSE (H)',true);
   }
-  Object.assign(B,{drawTurnOrderBar,drawPanels,drawHelp,drawResult,bannerTop,drawBell:bell,guidePages});
+  Object.assign(B,{drawTurnOrderBar,drawPanels,drawHelp,drawResult,bannerTop,drawBell:bell,guidePages,footerMessage});
 })(window.BRINECHIME ||= {});

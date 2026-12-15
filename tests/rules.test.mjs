@@ -160,7 +160,47 @@ function endTurnForecast(){
   eq(tideWin.tideHits,[{pos:cell('F2'),loss:2}]);eq(tideWin.orders,[]);
   eq(tideWin.result,'VICTORY');eq(crab.hp,2);
 }
-for(const test of [basics,standard,recovery,guardOnly,endTurnForecast]){test();console.log('PASS',test.name);}
+function lastOrderComparison(){
+  const s=B.newState(),order={id:'Oru',dest:cell('D4'),target:'T1'};
+  eq(B.compareStrikeAndGuard(s,order),null,'other crew still have choices');
+  act(s,'Kito','C2','T2');act(s,'Luma','E6','T3');
+  const untouched=JSON.stringify(s);
+  eq(B.compareStrikeAndGuard(s,order),{ally:{name:'LUMA',strike:6,guard:3},action:'SHOVE',strikeEnd:'',guardEnd:''});
+  assert.equal(JSON.stringify(s),untouched);
+  for(const action of ['strike','guard']){
+    const branch=B.snapshot(s);assert.ok(B.command(branch,{...order,action}));
+    const attackers=branch.events.filter(e=>e.kind==='hit' && e.target==='Luma').map(e=>e.unit);
+    eq(attackers,action==='strike'?['T3']:['T1','T3']);
+    eq(unit(branch,'Oru').pos,order.dest);
+  }
+  B.command(s,{...order,action:'strike'});act(s,'Luma','E5','T4');
+  const plan={unit:unit(s,'Kito'),dest:cell('D3'),target:unit(s,'T4')};
+  const marked=B.previewDamage(s,plan);
+  eq([marked.echoFrom,marked.damage,marked.after],['Luma',5,0]);
+  plan.target.echo=false;
+  const base=B.previewDamage(s,plan);
+  eq([base.echoFrom,base.damage,base.after],[null,3,1]);
+}
+function terminalBranches(){
+  const s=B.newState(),order={id:'Kito',dest:cell('B2'),target:'T1'};
+  for(const u of s.units){if(!u.crew)u.hp=0;else u.acted=u.id!=='Kito';}
+  const crab=unit(s,'T1');crab.hp=3;crab.pos=cell('E2');
+  s.round=8;
+  const onTide=B.compareStrikeAndGuard(s,order);
+  eq([onTide.strikeEnd,onTide.guardEnd],['VICTORY · CREW','VICTORY · TIDE']);
+  const wave=B.snapshot(s);B.command(wave,{...order,action:'guard'});
+  eq(B.finalBeat(wave),{kind:'tide',phase:'TIDE',column:4});
+  crab.pos=cell('D2');
+  const last=B.compareStrikeAndGuard(s,order);
+  eq([last.strikeEnd,last.guardEnd],['VICTORY · CREW','DEFEAT · ROUND LIMIT']);
+  const limit=B.snapshot(s);B.command(limit,{...order,action:'guard'});
+  eq(B.finalBeat(limit),{kind:'limit',phase:'FOES'});
+  B.command(s,{...order,action:'strike'});
+  eq(B.finalBeat(s),{kind:'hit',phase:'CREW',attacker:'Kito',target:'T1',before:3,after:0,echo:0,damage:3});
+  assert.ok(s.events.every(e=>e.state.phase==='CREW'));
+  eq(B.finalBeat(B.newState()),null);
+}
+for(const test of [basics,standard,recovery,guardOnly,endTurnForecast,lastOrderComparison,terminalBranches]){test();console.log('PASS',test.name);}
 function packageCheck(){
   const scripts=modules.map(m=>'src/'+m+'.js');
   const expected=['.gitattributes','.gitignore','LICENSE','README.md','main.ts','serve.ts','shots.json','vendor/makefun-game.ts','game/index.html',...scripts.map(s=>'game/'+s),'tests/rules.test.mjs','tools/capture-shots.mjs','tools/judge-sheet.html'];

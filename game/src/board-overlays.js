@@ -13,7 +13,7 @@
     const active=s.phase==='CREW' && !s.result && !event && !view.endPreview;
     if(active && unit){
       for(const p of walk.cells){const [x,y]=center(p);c.fillStyle='rgba(84,234,218,.18)';c.fillRect(x-42,y-42,84,84);c.strokeStyle='#85e5cf75';c.lineWidth=1;c.strokeRect(x-41,y-41,82,82);}
-      outline(c,p=>B.distance(p,dest)>=unit.min && B.distance(p,dest)<=B.range(unit,dest),'#ffb3a0',[8,5],4,2);
+      outline(c,p=>B.distance(p,dest)>=unit.min && B.distance(p,dest)<=B.range(unit,dest),'#d5f6d5',[],4,2.5);
     }
     const boss=B.byId(s,'Knell');
     if(active && boss.hp){outline(c,p=>B.tiles[p]!=='deep' && B.distance(boss.pos,p)>=1 && B.distance(boss.pos,p)<=4,'#ff7774',[4,5],1,2);tag(c,'KNELL REACH',751,705,20,'#ffae9c');}
@@ -63,18 +63,63 @@
         const [tx,ty]=center(f.push),angle=Math.atan2(ty-y,tx-x);
         c.save();c.translate(x,y);c.rotate(angle);c.fillStyle='#ffc95b';c.strokeStyle='#563b29';c.lineWidth=2;
         const arrow=new Path2D('M26 -6 H57 V-15 L80 0 57 15 V6 H26 Z');c.fill(arrow);c.stroke(arrow);c.restore();
-        if(f.tidal)tag(c,'TIDE −3',tx,ty+64,30,'#ffc95b');
+        tag(c,B.label(f.push),tx,ty+32,25,'#ffc95b');
       }
-      const yy=y-56;
-      c.strokeStyle=f.after?'#ffbfa9':'#dfb9ff';c.lineWidth=2;c.beginPath();c.moveTo(x,yy+6);c.lineTo(x,y-23);c.stroke();
-      if(!f.after){tag(c,'LETHAL',x,yy-28,46,'#ffd4be');tag(c,'−'+f.damage,x,yy+5,34,'#ffc1ac');}
-      else tag(c,'−'+f.damage,x,yy+5,34,'#ffbc99');
+      drawAimLabels(c,view);
     }
     if(view.keyboard && active){const [x,y]=center(view.cursor);corners(c,x,y,'#fff1ce',38);}
     if(view.flash){const [x,y]=center(view.flash.pos);tag(c,view.flash.text,Math.max(138,Math.min(820,x)),y-25,20,'#ffe0d0');}
     c.restore();
   }
   function center(p){return [84+p%10*88,158+Math.floor(p/10)*88];}
+  function drawAimLabels(c,view){
+    const {s,target,forecast,walk,dest}=view;
+    const blocked=s.units.filter(u=>u.hp).map(u=>{
+      const [x,y]=center(u.pos);
+      return {left:x-42,right:x+42,top:y-39,bottom:y+40};
+    });
+    for(const p of walk.path(dest)){
+      const [x,y]=center(p);
+      blocked.push({left:x-40,right:x+40,top:y-35,bottom:y+40});
+    }
+    const crest=40+B.tide[s.round-1]*88;
+    blocked.push({left:crest-8,right:crest+94,top:114,bottom:174});
+    if(forecast.push!==undefined){
+      const [x,y]=center(forecast.push);
+      blocked.push({left:x-44,right:x+44,top:y-24,bottom:y+40});
+    }
+    function callout(text,p,size,color){
+      const [cx,cy]=center(p);
+      c.font='800 '+size+'px "Segoe UI",Arial,sans-serif';
+      const half=c.measureText(text).width/2+8,height=size+7;
+      let best=null;
+      for(const dy of [-72,72,-143,143,0])for(const dx of [0,88,-88,176,-176,264,-264]){
+        const x=Math.max(42+half,Math.min(918-half,cx+dx));
+        const y=Math.max(116,Math.min(728-height,cy+dy-height/2));
+        const box={left:x-half,right:x+half,top:y,bottom:y+height};
+        let overlap=0;
+        for(const b of blocked){
+          const w=Math.min(box.right,b.right)-Math.max(box.left,b.left);
+          const h=Math.min(box.bottom,b.bottom)-Math.max(box.top,b.top);
+          if(w>0 && h>0)overlap+=w*h;
+        }
+        const score=overlap*100+Math.hypot(x-cx,y+height/2-cy);
+        if(!best || score<best.score)best={x,y,box,score};
+      }
+      const anchorX=Math.max(best.box.left,Math.min(best.box.right,cx));
+      const anchorY=Math.max(best.box.top,Math.min(best.box.bottom,cy));
+      const angle=Math.atan2(anchorY-cy,anchorX-cx);
+      c.strokeStyle=color;c.lineWidth=2;c.beginPath();
+      c.moveTo(cx+Math.cos(angle)*36,cy+Math.sin(angle)*36);
+      c.lineTo(anchorX,anchorY);c.stroke();
+      tag(c,text,best.x,best.y+size,size,color);blocked.push(best.box);
+    }
+    if(!forecast.after)callout('LETHAL',target.pos,46,'#ffd4be');
+    if(forecast.echoFrom){
+      const source=B.byId(s,forecast.echoFrom);
+      callout('ECHO +'+forecast.echo,source.pos,44,'#e1bdff');
+    }else if(forecast.after)callout('−'+forecast.damage,target.pos,34,'#ffbc99');
+  }
   function aimLine(c,from,to,color){
     const [ax,ay]=center(from),[bx,by]=center(to);
     const length=Math.hypot(bx-ax,by-ay);
