@@ -1,14 +1,27 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><title>Brinechime · judge sheet simulation</title>
 <style>html,body{margin:0;background:#000}canvas{display:block}</style>
-<canvas width="768" height="722"></canvas><script>
-(async()=>{
+<canvas width="768" height="722"></canvas>
+<div hidden><img src="../screenshots/01-push.jpg"><img src="../screenshots/02-echo.jpg"><img src="../screenshots/03-victory.jpg"></div>
+<script>
+function compose(images){
   const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
   ctx.fillStyle='#000';ctx.fillRect(0,0,768,722);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
-  const images=await Promise.all(['01-push','02-echo','03-victory'].map(async name=>{
-    const img=new Image();img.src='../screenshots/'+name+'.jpg';await img.decode();return img;
-  }));
   ctx.drawImage(images[0],0,0,768,480);ctx.drawImage(images[1],1,484,381,238);ctx.drawImage(images[2],386,484,381,238);
-  const preview=new Image();preview.src=canvas.toDataURL('image/jpeg',.82);await preview.decode();canvas.replaceWith(preview);
-})().catch(e=>document.body.append(e.message));
+  const preview=new Image();preview.src=canvas.toDataURL('image/jpeg',.82);canvas.replaceWith(preview);
+}
+window.addEventListener('load',()=>{
+  try{compose(document.querySelectorAll('div img'));}
+  catch{
+    const label=document.createElement('label'),pick=document.createElement('input');
+    label.style.color='white';label.textContent='Select all three Brinechime JPEGs to render the compressed sheet. ';
+    pick.type='file';pick.multiple=true;pick.accept='image/jpeg';label.append(pick);document.body.prepend(label);
+    pick.onchange=async()=>{
+      const files=Array.from(pick.files).sort((a,b)=>a.name.localeCompare(b.name));
+      if(files.length!==3)return;
+      const images=await Promise.all(files.map(f=>createImageBitmap(f)));
+      document.querySelector('canvas').width=768;compose(images);label.remove();
+    };
+  }
+});
 </script></html>

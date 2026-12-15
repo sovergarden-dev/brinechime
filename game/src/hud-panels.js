@@ -5,7 +5,7 @@
     B.letters(c,'BRINECHIME',24,52,34,'#fff1ce','left',800,true);
     B.letters(c,'TURN ORDER',286,54,22,'#bad3ce');
     const start=443;
-    B.letters(c,'CREW · ANY ORDER',start,22,20,'#99e4d5');
+    c.save();c.translate(start,0);c.scale(.86,1);B.letters(c,'CREW · ANY ORDER',0,22,20,'#99e4d5');c.restore();
     B.letters(c,'TIDE',start+172,22,20,'#ffd079');
     B.letters(c,'FOES',start+232,22,20,'#ffa395');
     const lineup=[...s.units.slice(0,3),null,...s.units.slice(3)];
@@ -28,9 +28,9 @@
     c.fillRect(-3,-21,6,5);c.beginPath();c.arc(0,11,4,0,Math.PI);c.fill();
   }
   function rule(c,x,y,w,color='#335064'){c.fillStyle=color;c.fillRect(x,y,w,1);}
-  function button(c,x,y,w,h,name,hot=false){
+  function button(c,x,y,w,h,name,hot=false,size=20){
     c.fillStyle=hot?'#ffd076':'#203e50';c.beginPath();c.roundRect(x,y,w,h,5);c.fill();c.strokeStyle=hot?'#fff1ce':'#668584';c.lineWidth=1;c.stroke();
-    B.letters(c,name,x+w/2,y+h/2+7,20,hot?'#102c3c':'#fff1ce','center',750);
+    B.letters(c,name,x+w/2,y+h/2+size*.35,size,hot?'#102c3c':'#fff1ce','center',750);
   }
   function drawPanels(c,v){
     const {s,unit:u,dest,target,forecast:f}=v, live=s.units.filter(q=>!q.crew && q.hp);
@@ -91,10 +91,14 @@
     const y=bannerTop(s),crew=s.units.filter(u=>u.crew && u.hp).length,foes=s.units.filter(u=>!u.crew && u.hp).length;
     c.fillStyle='#172b50';c.fillRect(40,y,880,226);
     for(const dy of [4,220])rule(c,46,y+dy,868,'#c3a06c');
+    c.save();c.lineWidth=1.8;c.strokeStyle='#9d8a62';
+    for(const side of [0,1]){c.save();c.translate(side?908:52,y+16);c.scale(side?-1:1,1);
+      c.stroke(new Path2D('M0 38 V0 H104 M6 26 V6 H69 M12 14 L17 9 22 14 17 19 Z'));c.restore();}
+    c.restore();
     B.letters(c,s.result,480,y+94,96,'#ffe9b8','center',800,true);
     B.letters(c,'ROUND '+s.round+'/8 · CREW '+crew+'/3 · FOES '+foes+'/5',480,y+150,44,'#fff1ce','center',800);
     if(s.reason)B.letters(c,s.reason,194,y+198,23,'#ffaf9c','center');
-    button(c,364,y+166,232,46,'PLAY AGAIN (R)',true);
+    button(c,364,y+166,232,46,'PLAY AGAIN (R)',true,24);
   }
   const helpLines=['Select crew with 1–3 or Tab. Click a tile to plan a move.','Click a foe twice to aim and strike, or G to guard (−2).','Arrows move the cursor. Enter selects. Esc steps back.','SHOVE pushes a crab. The gold tide deals 3 to both sides.','ECHO adds 2 to the next ally hit. Kito needs range 2+.','KNELL splashes adjacent crew for 1. Keep them apart.','High ground adds 1 max range for Kito and Luma. Gardens block 1 hit.','Shallows cost 2. Deep water blocks. Crew acts, then tide, then foes.','Defeat all five foes by round 8. Space skips action playback.'];
   function drawHelp(c){
@@ -103,5 +107,5 @@
     helpLines.forEach((line,i)=>B.letters(c,line,178,252+i*36,22));
     button(c,916,580,178,43,'CLOSE (H)',true);
   }
-  Object.assign(B,{drawTurnOrderBar,drawPanels,drawHelp,drawResult,bannerTop});
+  Object.assign(B,{drawTurnOrderBar,drawPanels,drawHelp,drawResult,bannerTop,drawBell:bell});
 })(window.BRINECHIME ||= {});
