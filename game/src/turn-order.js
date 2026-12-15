@@ -9,7 +9,7 @@
     for (const foe of state.units.filter(u=>!u.crew && u.hp)) {
       const action = B.chooseEnemyAction(state,foe);
       const target = B.byId(state,action.target);
-      const text = B.short(foe)+' → '+(target ? B.short(target)+' −'+action.forecast.damage : B.label(action.dest));
+      const text = B.short(foe)+' → '+(target ? B.short(target)+' −'+action.forecast.damage : action.dest===foe.pos?'HOLD':B.label(action.dest));
       frame(state,'intent',foe.id === 'Knell' ? 900 : 600,{unit:foe.id,target:action.target,path:action.path,score:action.score,options:action.options,text});
       move(state,foe,action.path);
       if (target) strike(state,foe,target);
@@ -29,13 +29,15 @@
   }
   function frame(s,kind,ms,details) { s.events.push({kind,ms,state:snapshot(s),...details}); }
   function move(s,u,path) {
-    for (const pos of path.slice(1)) { u.pos = pos; frame(s,'move',85,{unit:u.id,path,text:B.short(u)+' · '+B.label(pos)}); }
+    for (const pos of path.slice(1)) {
+      const from=u.pos;u.pos=pos;frame(s,'move',85,{unit:u.id,from,path,text:B.short(u)+' · '+B.label(pos)});
+    }
   }
   function strike(s,unit,target) {
     const f = B.applyStrike(s,{unit,target,dest:unit.pos});
     frame(s,'hit',160,{unit:unit.id,target:target.id,forecast:f,text:B.short(unit)+' → '+B.short(target)+' −'+f.damage});
     if (f.push !== undefined) {
-      target.pos = f.push; frame(s,'push',140,{unit:target.id,text:'SHOVE → '+B.label(f.push)});
+      const from=target.pos;target.pos=f.push;frame(s,'push',140,{unit:target.id,from,text:'SHOVE → '+B.label(f.push)});
     }
   }
   function command(s,{id,dest,target:targetId,action}) {

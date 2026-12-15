@@ -37,7 +37,24 @@
         if(event.unit==='Knell')for(const n of B.neighbors(p)){const [nx,ny]=center(n);c.fillStyle='#ff63594d';c.fillRect(nx-40,ny-40,80,80);}
       }
     }
-    for(const u of s.units.filter(u=>u.hp)) drawToken(c,u,active && unit===u);
+    if(event?.kind==='tide'){
+      const y=114+616*view.progress;c.save();c.beginPath();c.rect(crest,114,88,616);c.clip();
+      const glow=c.createLinearGradient(0,y-90,0,y+15);glow.addColorStop(0,'#ffcd5800');glow.addColorStop(.85,'#ffcd5877');glow.addColorStop(1,'#fff1ce00');
+      c.fillStyle=glow;c.fillRect(crest,y-90,88,105);c.restore();
+    }
+    for(const u of s.units.filter(u=>u.hp)){
+      c.save();
+      if(event?.unit===u.id && event.from!==undefined){
+        const [ax,ay]=center(event.from),[bx,by]=center(u.pos);
+        const rest=1-view.progress;c.translate((ax-bx)*rest,(ay-by)*rest);
+      }
+      drawToken(c,u,active && unit===u);c.restore();
+    }
+    if(event?.kind==='hit'){
+      const hit=B.byId(s,event.target),[x,y]=center(hit.pos);
+      c.strokeStyle='#ffbf9e';c.lineWidth=3;c.beginPath();c.arc(x,y-3,20+16*view.progress,0,Math.PI*2);c.stroke();
+      tag(c,'−'+event.forecast.damage,x,Math.max(144,y-32-view.progress*12),26,'#ffd4bd');
+    }
     if(active && target && f){
       const [x,y]=center(target.pos);
       if(f.push!==undefined){

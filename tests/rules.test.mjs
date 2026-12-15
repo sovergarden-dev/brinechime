@@ -50,6 +50,14 @@ function basics(){
   eq(peek(u,'H4',boss).shove,'ANCHORED');t.hp=1;t.pos=cell('E4');assert.equal(peek(u,'D4',t).push,undefined);
   u.pos=cell('F4');k.pos=cell('F5');l.pos=cell('G5');k.guard=true;
   const f=B.applyStrike(s,{unit:boss,dest:boss.pos,target:u});eq(f.splash,['Kito']);eq([k.hp,l.hp],[6,9]);
+  const defense=B.newState(),defender=unit(defense,'Oru'),attacker=unit(defense,'T1');
+  const forecast=()=>B.previewDamage(defense,{unit:attacker,target:defender,dest:defender.pos+1}).damage;
+  defender.guard=true;eq(forecast(),1);defender.guard=false;defender.pos=cell('D3');eq(forecast(),2);
+  for(const direction of [-10,1,10,-1]){
+    const arena=B.newState(),victim=unit(arena,'Oru'),near=unit(arena,'Kito'),diagonal=unit(arena,'Luma'),knell=unit(arena,'Knell');
+    victim.pos=cell('F4');near.pos=victim.pos+direction;near.guard=true;diagonal.pos=cell('E5');
+    B.applyStrike(arena,{unit:knell,target:victim,dest:knell.pos});eq(hp(arena).slice(0,3),[8,6,9]);
+  }
   const tie=B.newState();for(const x of tie.units){x.pos=cell('F4');x.hp=1;x.acted=true;}tie.events=[];
   B.advanceTurnOrder(tie);eq(tie.result,'DEFEAT');
 }
@@ -65,11 +73,38 @@ function standard(){
   const endHP=[[12,7,6,0,3,4,6,16],[12,7,3,0,0,4,0,16],[8,7,3,0,0,0,0,16],[8,3,2,0,0,0,0,7],[8,3,2,0,0,0,0,0]];
   const pos=['D4 C2 E6 F4 E2 F6 F4 I4','E3 D3 E5 F4 E2 F5 F4 I4','F4 D3 D5 F4 E2 F5 F4 I4','H4 F4 F5 F4 E2 F5 F4 I4','H4 F4 H5 F4 E2 F5 F4 I4'];
   const afterHit=[[3,4,3],[4,0,0],[2,0,null],[13,10,null],[5,0]];
+  const crewHP=[
+    [[12,7,9,6,3,6,6,16],[12,7,9,6,3,4,6,16],[12,7,9,3,3,4,6,16]],
+    [[12,7,6,0,3,4,4,16],[12,7,6,0,3,4,0,16],[12,7,6,0,0,4,0,16]],
+    [[12,7,3,0,0,2,0,16],[12,7,3,0,0,0,0,16],[12,7,3,0,0,0,0,16]],
+    [[8,7,3,0,0,0,0,13],[8,7,3,0,0,0,0,10],[8,7,3,0,0,0,0,10]],
+    [[8,3,2,0,0,0,0,5],[8,3,2,0,0,0,0,0]]
+  ];
   rounds.forEach((commands,i)=>{
-    commands.forEach((args,j)=>{act(s,...args);if(args[2])eq(s.events.find(e=>e.kind==='hit').forecast.after,afterHit[i][j]);});
+    commands.forEach((args,j)=>{
+      const [id,to,target]=args,positions=s.units.map(u=>u.pos);
+      positions[s.units.indexOf(unit(s,id))]=cell(to);
+      if(i===0 && id==='Oru')positions[s.units.indexOf(unit(s,'T1'))]=cell('F4');
+      act(s,...args);
+      const snapshot=s.events.filter(e=>e.state.phase==='CREW').at(-1).state;
+      eq(snapshot.units.map(u=>u.pos),positions,'crew positions '+id+' '+to);
+      eq(hp(snapshot),crewHP[i][j],'crew HP '+id+' '+to);
+      if(target)eq(s.events.find(e=>e.kind==='hit').forecast.after,afterHit[i][j]);
+    });
     eq(hp(s),endHP[i],'standard HP '+(i+1));eq(s.units.map(u=>B.label(u.pos)),pos[i].split(' '));
     const intents=s.events.filter(e=>e.kind==='intent');
-    if(i===0)eq(intents.slice(0,3).map(e=>[e.unit,B.label(e.path.at(-1)),e.score]),[['T2','E2',-12],['T3','F6',26],['T4','F4',-12]]);
+    const wave=s.events.find(e=>e.kind==='tide');
+    if(i<4){
+      const tidalHealth=crewHP[i].at(-1).slice();
+      if(i===0)tidalHealth[3]=0;
+      if(i===3)tidalHealth[7]=7;
+      eq(hp(wave.state),tidalHealth);assert.ok(wave.state.units.every(u=>!u.echo));
+      eq(wave.state.units.map(u=>u.pos),s.events.filter(e=>e.state.phase==='CREW').at(-1).state.units.map(u=>u.pos));
+    }else assert.ok(!wave);
+    if(i===0){
+      eq(intents.slice(0,3).map(e=>[e.unit,B.label(e.path.at(-1)),e.score]),[['T2','E2',-12],['T3','F6',26],['T4','F4',-12]]);
+      eq(intents.map(e=>e.path.map(B.label).join(' ')),['G2 F2 E2','G6 F6','H4 G4 F4','I4']);
+    }
     if(i===1)eq(intents[0].options.filter(o=>o.score===29).map(o=>[B.label(o.dest),o.cost]),[['F5',1],['E6',1]]);
     if(i===2)eq(intents[0].score,32);
     if(i===3)eq(intents[0].options.map(o=>[o.target,o.score]),[['Kito',46],['Oru',40],['Luma',26]]);

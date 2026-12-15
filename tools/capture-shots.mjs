@@ -40,6 +40,11 @@ try{
     if(batch.some(b=>b.length>245760))continue;
     const incoming=join(stage,'screenshots'),gallery=join(root,'screenshots'),old=join(stage,'previous');
     mkdirSync(incoming);batch.forEach((b,i)=>writeFileSync(join(incoming,shots[i].name),b));
+    const decoder=join(stage,'decode.html');
+    const pictures=shots.map(s=>'<img src="screenshots/'+s.name+'">').join('');
+    writeFileSync(decoder,'<!doctype html><body>'+pictures+'<script>window.onload=()=>{document.body.dataset.decoded=Array.from(document.images).every(i=>i.naturalWidth===1280 && i.naturalHeight===800);};</script>');
+    const decoded=spawnSync(chrome,['--headless=new','--disable-gpu','--disable-background-networking','--dump-dom','--virtual-time-budget=3000','--user-data-dir='+profile,pathToFileURL(decoder).href],{encoding:'utf8',timeout:30000,maxBuffer:1024*1024});
+    assert.ok(decoded.status===0 && decoded.stdout.includes('<body data-decoded="true">'),'Chrome failed to decode staged gallery');
     const had=existsSync(gallery);if(had)renameSync(gallery,old);
     try{renameSync(incoming,gallery);}catch(e){if(had)renameSync(old,gallery);throw e;}
     console.log(JSON.stringify({quality,width:1280,height:800,bytes:batch.map(b=>b.length)}));installed=true;break;

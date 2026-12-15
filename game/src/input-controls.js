@@ -18,8 +18,8 @@
     }
     if(key==='r'||hit(1091,752,162,40)){if(confirmTwice('restart'))reset();return;}
     if(key==='e'||hit(1108,680,144,44)){if(confirmTwice('end'))commit('end');return;}
-    clearConfirm();
     if(key==='escape'){back();return;}
+    clearConfirm();
     if(key==='g'||hit(956,680,144,44)){commit('guard');return;}
     if(['1','2','3'].includes(key)){select(s.units[+key-1]);return;}
     if(key==='tab'){
@@ -86,7 +86,8 @@
     const event=queue[0],state=event?.state||s;
     const unit=B.byId(state,event?.unit||chosen)||state.units[0],target=!event && aim?B.byId(state,aim):null;
     const to=event?unit.pos:dest;
-    return {s:state,unit,dest:to,target,forecast:target?B.previewDamage(state,{unit,target,dest:to}):null,
+    const progress=event && !motion.matches?Math.max(0,Math.min(1,1-(until-performance.now())/event.ms)):1;
+    return {s:state,unit,dest:to,target,progress,forecast:target?B.previewDamage(state,{unit,target,dest:to}):null,
       walk:B.reachableTiles(state,unit),event,cursor,keyboard,confirm,flash};
   }
   function summary(){
@@ -100,7 +101,8 @@
     const v=view();B.boardBase(c);B.drawRangeOverlays(c,v);B.drawTurnOrderBar(c,v);B.drawPanels(c,v);
     if(v.s.result)B.drawResult(c,v.s);if(help)B.drawHelp(c);
     if(error){c.fillStyle='#802536';c.fillRect(30,330,1220,90);B.letters(c,error.slice(0,89),45,384,22);}
-    canvas.setAttribute('aria-label',[v.s.phase,'round '+v.s.round,v.s.result,B.short(v.unit),B.label(v.dest),v.target?B.short(v.target):'',confirm,flash?.text,help?'Field guide':'',v.event?.kind].filter(Boolean).join(', '));
+    const label=[v.s.phase,'round '+v.s.round,v.s.result,B.short(v.unit),B.label(v.dest),v.target?B.short(v.target):'',confirm,flash?.text,help?'Field guide':'',v.event?.kind,v.event?.text].filter(Boolean).join(', ');
+    if(canvas.getAttribute('aria-label')!==label)canvas.setAttribute('aria-label',label);
   }
   function tick(now){
     if(confirm && now>=expires)clearConfirm();
@@ -128,6 +130,7 @@
       if(dest!==B.tile(to))throw Error('Destination mismatch');
       if(target){click(B.byId(s,target).pos);if(aim!==target)throw Error('Target mismatch');if(!aimOnly)key('Enter');}
       else key('g');
+      if(!aimOnly && !s.events?.some(e=>e.unit===id && e.kind===(target?'hit':'guard')))throw Error('Order did not resolve');
     }
     try{
       rehearsing=true;
@@ -149,6 +152,12 @@
       const positions={push:'B4 C2 E6 E4 G2 G6 H4 I4',echo:'D4 C2 E5 F4 E2 F6 F4 I4',victory:'H4 F4 H5 F4 E2 F5 F4 I4'};
       const health={push:'12 7 9 6 3 4 6 16',echo:'12 7 6 0 3 4 4 16',victory:'8 3 2 0 0 0 0 0',defeat:'2 0 2 6 6 6 6 13'};
       if(a.units.map(u=>u.hp).join(' ')!==health[requested] || (positions[requested] && a.units.map(u=>u.pos).join(' ')!==positions[requested]))throw Error('Unit state mismatch');
+      const flags=name=>a.units.filter(u=>u[name]).map(u=>u.id).join(' ');
+      if(requested!=='defeat' && (flags('acted')!==({push:'Kito Luma',echo:'Luma',victory:'Kito Luma'})[requested] ||
+          flags('echo')!==({push:'T3',echo:'T4',victory:''})[requested]))throw Error('Status mark mismatch');
+      if(requested==='push' && (a.forecast.after!==3 || a.forecast.push!==B.tile('F4') || a.forecast.afterTide!==0))throw Error('Shove forecast mismatch');
+      if(requested==='echo' && (a.forecast.echo!==2 || a.forecast.after!==0))throw Error('Echo forecast mismatch');
+      if(requested==='defeat' && a.reason!=='ROUND LIMIT')throw Error('Defeat reason mismatch');
       paint();window.__shotReady=true;data('state',JSON.stringify({ok:true,...a}));
       if(params.has('export'))data('jpeg',canvas.toDataURL('image/jpeg',quality));
     }catch(e){error='Replay failed · '+step+' · '+e.message;window.__shotReady=false;paint();data('state',JSON.stringify({ok:false,error}));}
